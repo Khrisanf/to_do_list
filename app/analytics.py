@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import Task, TaskStatus
 
 
+# Разрешённые поля для group_by (используется для валидации параметра на уровне API)
 GROUP_FIELDS = {
     "status": Task.status,
     "topic": Task.topic,
@@ -17,6 +18,7 @@ GROUP_FIELDS = {
 
 
 def build_task_dataframe(db: Session) -> pd.DataFrame:
+    # Забираем задачи из БД и приводим к “плоской” таблице для группировок/графика
     tasks = db.query(Task).all()
     data = [
         {
@@ -30,6 +32,7 @@ def build_task_dataframe(db: Session) -> pd.DataFrame:
 
 
 def compute_group_stats(df: pd.DataFrame, group_by: str) -> list[dict]:
+    # GroupBy -> подсчёт задач по категориям; формат list[dict] удобен для JSON-ответа
     if df.empty:
         return []
     grouped = df.groupby(group_by).size().reset_index(name="count")
@@ -37,6 +40,7 @@ def compute_group_stats(df: pd.DataFrame, group_by: str) -> list[dict]:
 
 
 def build_chart(grouped: list[dict], group_by: str) -> str | None:
+    # Строим bar chart и возвращаем PNG как base64 (для встраивания в API-ответ)
     if not grouped:
         return None
     chart_df = pd.DataFrame(grouped)
@@ -47,6 +51,6 @@ def build_chart(grouped: list[dict], group_by: str) -> str | None:
     fig.tight_layout()
     buffer = BytesIO()
     fig.savefig(buffer, format="png")
-    plt.close(fig)
+    plt.close(fig)  # не копим фигуры в памяти сервера
     buffer.seek(0)
     return base64.b64encode(buffer.read()).decode("utf-8")

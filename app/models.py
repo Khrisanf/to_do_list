@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 
+# Enum статусов задачи (хранится как строка через SQLAlchemy Enum)
 class TaskStatus(str, enum.Enum):
     new = "new"
     in_progress = "in_progress"
@@ -14,6 +15,7 @@ class TaskStatus(str, enum.Enum):
     blocked = "blocked"
 
 
+# Пользователь системы (аутентификация по token, пароль хранится как hashed_password)
 class User(Base):
     __tablename__ = "users"
 
@@ -24,9 +26,11 @@ class User(Base):
     token: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
+    # One-to-many: один пользователь может быть назначен на много задач
     tasks: Mapped[list["Task"]] = relationship("Task", back_populates="assignee")
 
 
+# Задача трекера; может быть не назначена (assignee_id = NULL)
 class Task(Base):
     __tablename__ = "tasks"
 
@@ -41,4 +45,5 @@ class Task(Base):
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )
 
+    # Many-to-one: ссылка на пользователя-исполнителя (если назначен)
     assignee: Mapped[User | None] = relationship("User", back_populates="tasks")
